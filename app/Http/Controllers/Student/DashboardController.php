@@ -149,8 +149,9 @@ public function indexQuizzes()
         return view('student.assignments.show', compact('assignment', 'submission'));
     }
 
-    public function submitAssignment(Request $request, Assignment $assignment)
+       public function submitAssignment(Request $request, Assignment $assignment)
     {
+        if ($assignment->classroom_id !== auth()->user()->classroom_id) { abort(403); }
         $request->validate([
             'notes' => 'nullable|string',
             'file'  => 'nullable|file|mimes:pdf,docx,doc,jpg,png,zip,rar|max:10240',
