@@ -16,8 +16,7 @@
         [x-cloak] { display: none !important; }
     </style>
 </head>
-<body class="bg-slate-100 text-slate-800 antialiased" x-data="{ addClassModal: false }">
-
+<body class="bg-slate-100 text-slate-800 antialiased" x-data="{ addClassModal: false, editTutorModal: false, editClass: { url: '', name: '', tutor_id: '' } }">
     <div class="min-h-screen flex">
 
         <!-- Sidebar -->
@@ -56,6 +55,9 @@
     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
     Mata Pelajaran
 </a>
+                            <a href="{{ route('admin.teaching.index') }}" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:bg-slate-800 hover:text-white transition">
+                    Penugasan Mengajar
+                </a>
             </nav>
 
             <div class="p-4 border-t border-slate-800 bg-slate-950/50">
@@ -141,15 +143,20 @@
                                     </td>
                                     <td class="p-4 text-slate-600 font-mono">{{ $c->academic_year }}</td>
                                     <td class="p-4 font-bold text-emerald-600">{{ $c->students_count }} Siswa</td>
-                                    <td class="p-4 text-right">
-                                        <form method="POST" action="{{ route('admin.classrooms.destroy', $c->id) }}" class="inline" onsubmit="return confirm('Hapus kelas ini?')">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition">
-                                                Hapus
-                                            </button>
-                                        </form>
-                                    </td>
+                                    <td class="p-4 text-right whitespace-nowrap">
+    <button type="button"
+        @click="editClass = {{ Js::from(['url' => route('admin.classrooms.update-tutor', $c->id), 'name' => $c->name, 'tutor_id' => $c->tutor_id ?? '']) }}; editTutorModal = true"
+        class="px-2.5 py-1.5 mr-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg text-[11px] font-bold transition">
+        Edit Tutor
+    </button>
+    <form method="POST" action="{{ route('admin.classrooms.destroy', $c->id) }}" class="inline" onsubmit="return confirm('Hapus kelas ini?')">
+        @csrf
+        @method('DELETE')
+        <button type="submit" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-[11px] font-bold transition">
+            Hapus
+        </button>
+    </form>
+</td>
                                 </tr>
                             @empty
                                 <tr>
@@ -204,6 +211,26 @@
             </form>
         </div>
     </div>
+
+ <div x-show="editTutorModal" x-cloak class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl space-y-4" @click.away="editTutorModal = false">
+        <h3 class="font-bold text-slate-800 text-base">Ubah Tutor <span x-text="editClass.name"></span></h3>
+        <form method="POST" :action="editClass.url" class="space-y-3">
+            @csrf
+            @method('PATCH')
+            <select name="tutor_id" x-model="editClass.tutor_id" class="w-full bg-slate-50 border border-slate-200 rounded-xl text-xs px-3 py-2">
+                <option value="">-- Belum Ditentukan --</option>
+                @foreach($tutors as $t)
+                    <option value="{{ $t->id }}">{{ $t->name }} ({{ $t->username }})</option>
+                @endforeach
+            </select>
+            <div class="flex justify-end gap-2 pt-2">
+                <button type="button" @click="editTutorModal = false" class="px-4 py-2 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold">Batal</button>
+                <button type="submit" class="px-4 py-2 bg-blue-600 text-white rounded-xl text-xs font-bold">Simpan</button>
+            </div>
+        </form>
+    </div>
+</div>
 
 </body>
 </html>

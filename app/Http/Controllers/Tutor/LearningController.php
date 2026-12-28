@@ -13,16 +13,17 @@ use Illuminate\Support\Facades\Storage;
 
 class LearningController extends Controller
 {
-    // --- MATERI ---
+       // --- MATERI ---
 
     public function indexMaterials()
     {
         $tutorId = auth()->id();
-        $subjects = Subject::where('tutor_id', $tutorId)->get();
-        $classrooms = Classroom::with('program')->get();
+        $teaching = \App\Models\TeachingAssignment::where('tutor_id', $tutorId)->get();
+        $subjects = Subject::whereIn('id', $teaching->pluck('subject_id'))->get();
+        $classrooms = Classroom::with('program')->whereIn('id', $teaching->pluck('classroom_id'))->get();
 
         $materials = Material::with(['subject', 'classroom.program'])
-            ->where('user_id', $tutorId)
+            ->taughtBy($tutorId)
             ->latest()
             ->get();
 
@@ -39,6 +40,15 @@ class LearningController extends Controller
             'video_url'    => 'nullable|url',
             'file'         => 'nullable|file|mimes:pdf,docx,doc,ppt,pptx,zip,rar|max:10240',
         ]);
+
+        $allowed = \App\Models\TeachingAssignment::where('tutor_id', auth()->id())
+            ->where('subject_id', $request->subject_id)
+            ->where('classroom_id', $request->classroom_id)
+            ->exists();
+
+        if (!$allowed) {
+            return back()->withInput()->withErrors(['classroom_id' => 'Anda tidak ditugaskan mengajar mapel tersebut di kelas itu.']);
+        }
 
         $filePath = null;
         if ($request->hasFile('file')) {
@@ -60,7 +70,7 @@ class LearningController extends Controller
 
     public function destroyMaterial(Material $material)
     {
-        if ($material->user_id !== auth()->id()) {
+        if (!$material->isTaughtBy(auth()->id())) {
             abort(403);
         }
 
@@ -73,17 +83,18 @@ class LearningController extends Controller
         return redirect()->back()->with('success', 'Materi berhasil dihapus!');
     }
 
-    // --- TUGAS ---
+        // --- TUGAS ---
 
     public function indexAssignments()
     {
         $tutorId = auth()->id();
-        $subjects = Subject::where('tutor_id', $tutorId)->get();
-        $classrooms = Classroom::with('program')->get();
+        $teaching = \App\Models\TeachingAssignment::where('tutor_id', $tutorId)->get();
+        $subjects = Subject::whereIn('id', $teaching->pluck('subject_id'))->get();
+        $classrooms = Classroom::with('program')->whereIn('id', $teaching->pluck('classroom_id'))->get();
 
         $assignments = Assignment::with(['subject', 'classroom.program'])
             ->withCount('submissions')
-            ->where('user_id', $tutorId)
+            ->taughtBy($tutorId)
             ->latest()
             ->get();
 
@@ -100,6 +111,15 @@ class LearningController extends Controller
             'due_date'     => 'required|date',
             'file'         => 'nullable|file|mimes:pdf,docx,doc,zip,rar|max:10240',
         ]);
+
+        $allowed = \App\Models\TeachingAssignment::where('tutor_id', auth()->id())
+            ->where('subject_id', $request->subject_id)
+            ->where('classroom_id', $request->classroom_id)
+            ->exists();
+
+        if (!$allowed) {
+            return back()->withInput()->withErrors(['classroom_id' => 'Anda tidak ditugaskan mengajar mapel tersebut di kelas itu.']);
+        }
 
         $filePath = null;
         if ($request->hasFile('file')) {
@@ -121,7 +141,7 @@ class LearningController extends Controller
 
     public function destroyAssignment(Assignment $assignment)
     {
-        if ($assignment->user_id !== auth()->id()) {
+        if (!$assignment->isTaughtBy(auth()->id())) {
             abort(403);
         }
 
@@ -136,7 +156,7 @@ class LearningController extends Controller
 
     public function showSubmissions(Assignment $assignment)
     {
-        if ($assignment->user_id !== auth()->id()) {
+        if (!$assignment->isTaughtBy(auth()->id())) {
             abort(403);
         }
 
@@ -150,6 +170,10 @@ class LearningController extends Controller
 
     public function gradeSubmission(Request $request, Submission $submission)
     {
+        if (!$submission->assignment->isTaughtBy(auth()->id())) {
+            abort(403);
+        }
+
         $request->validate([
             'score'    => 'required|integer|min:0|max:100',
             'feedback' => 'nullable|string',

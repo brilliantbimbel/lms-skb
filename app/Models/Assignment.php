@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Assignment extends Model
 {
-    use HasFactory;
+        use HasFactory, \App\Models\Concerns\TaughtByTutor;
 
     protected $fillable = ['subject_id', 'classroom_id', 'user_id', 'title', 'description', 'file_path', 'due_date'];
 

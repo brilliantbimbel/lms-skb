@@ -12,9 +12,9 @@
 
     <div class="max-w-3xl mx-auto p-4 sm:p-6 space-y-6">
 
-        <a href="{{ route('student.assignments.index') }}" class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline">
-            ← Kembali ke Daftar Tugas
-        </a>
+        <a href="{{ route('student.subjects.show', [$assignment->subject_id, 'tab' => 'tugas']) }}" class="inline-flex items-center gap-1 text-xs font-bold text-emerald-600 hover:underline">
+    ← Kembali ke {{ $assignment->subject->name }}
+</a>
 
         @if(session('success'))
             <div class="p-4 bg-emerald-50 border border-emerald-200 text-emerald-700 rounded-2xl text-xs font-semibold shadow-sm">

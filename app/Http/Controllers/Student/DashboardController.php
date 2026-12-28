@@ -57,11 +57,20 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
         $materials = Material::with(['subject', 'tutor'])
-            ->where('classroom_id', $user->classroom_id)
+                        ->where('classroom_id', $user->classroom_id)
             ->latest()
             ->get();
 
         return view('student.materials.index', compact('materials'));
+    }
+    public function showMaterial(Material $material)
+    {
+        if ($material->classroom_id !== auth()->user()->classroom_id) { abort(403); }
+
+        \Illuminate\Support\Facades\DB::table('material_reads')
+            ->insertOrIgnore(['user_id' => auth()->id(), 'material_id' => $material->id]);
+
+        return view('student.materials.show', compact('material'));
     }
 
    // 3. Halaman Daftar Tugas Siswa
@@ -130,11 +139,6 @@ public function indexQuizzes()
         return redirect()->back()->with('success', 'Presensi berhasil dicatat!');
     }
 
-    public function showMaterial(Material $material)
-    {
-        if ($material->classroom_id !== auth()->user()->classroom_id) { abort(403); }
-        return view('student.materials.show', compact('material'));
-    }
 
     public function showAssignment(Assignment $assignment)
     {
@@ -186,12 +190,19 @@ public function indexQuizzes()
         return view('student.quizzes.take', compact('quiz', 'attempt', 'questions'));
     }
 
-    public function submitQuiz(Request $request, Quiz $quiz)
+        public function submitQuiz(Request $request, Quiz $quiz)
 {
     $user = auth()->user();
+    if ($quiz->classroom_id !== $user->classroom_id) { abort(403); }
+
     $attempt = QuizAttempt::where('quiz_id', $quiz->id)
         ->where('student_id', $user->id)
         ->firstOrFail();
+
+    // Tolak kiriman kedua agar jawaban dan nilai tidak bisa diubah
+    if ($attempt->completed_at) {
+        return redirect()->route('student.quizzes.index')->with('error', 'Anda sudah menyelesaikan kuis ini.');
+    }
 
     $questions = Question::where('quiz_id', $quiz->id)->get();
     $totalScore = 0;

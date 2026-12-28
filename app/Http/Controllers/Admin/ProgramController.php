@@ -38,6 +38,17 @@ class ProgramController extends Controller
         return redirect()->back()->with('success', 'Kelas / Rombel berhasil ditambahkan!');
     }
 
+    public function updateTutor(Request $request, Classroom $classroom)
+{
+    $data = $request->validate([
+        'tutor_id' => ['nullable', \Illuminate\Validation\Rule::exists('users', 'id')->where('role', 'guru')],
+    ]);
+
+    $classroom->update(['tutor_id' => $data['tutor_id'] ?? null]);
+
+    return redirect()->back()->with('success', 'Tutor pendamping berhasil diperbarui!');
+}
+
     public function destroyClassroom(Classroom $classroom)
     {
         $classroom->delete();

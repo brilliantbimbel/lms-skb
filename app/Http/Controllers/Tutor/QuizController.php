@@ -9,19 +9,27 @@ use App\Models\Quiz;
 use App\Models\QuizAnswer;
 use App\Models\QuizAttempt;
 use App\Models\Subject;
+use App\Models\TeachingAssignment;
 use Illuminate\Http\Request;
 
 class QuizController extends Controller
 {
+    // Tolak tutor yang tidak ditugaskan di mapel + kelas kuis ini
+    private function authorizeQuiz(Quiz $quiz): void
+    {
+        abort_unless($quiz->isTaughtBy(auth()->id()), 403);
+    }
+
     public function index()
     {
         $tutorId = auth()->id();
-        $subjects = Subject::where('tutor_id', $tutorId)->get();
-        $classrooms = Classroom::with('program')->get();
+        $teaching = TeachingAssignment::where('tutor_id', $tutorId)->get();
+        $subjects = Subject::whereIn('id', $teaching->pluck('subject_id'))->get();
+        $classrooms = Classroom::with('program')->whereIn('id', $teaching->pluck('classroom_id'))->get();
 
         $quizzes = Quiz::with(['classroom.program', 'subject'])
             ->withCount(['questions', 'attempts'])
-            ->where('user_id', $tutorId)
+            ->taughtBy($tutorId)
             ->latest()
             ->get();
 
@@ -30,7 +38,7 @@ class QuizController extends Controller
 
     public function store(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'classroom_id'     => 'required|exists:classrooms,id',
             'subject_id'       => 'required|exists:subjects,id',
             'title'            => 'required|string|max:255',
@@ -40,37 +48,41 @@ class QuizController extends Controller
             'description'      => 'nullable|string',
         ]);
 
-        Quiz::create([
-            'classroom_id'     => $request->classroom_id,
-            'subject_id'       => $request->subject_id,
-            'user_id'          => auth()->id(),
-            'title'            => $request->title,
-            'duration_minutes' => $request->duration_minutes,
-            'start_time'       => $request->start_time,
-            'end_time'         => $request->end_time,
-            'description'      => $request->description,
-        ]);
+        $allowed = TeachingAssignment::where('tutor_id', auth()->id())
+            ->where('subject_id', $data['subject_id'])
+            ->where('classroom_id', $data['classroom_id'])
+            ->exists();
+
+        if (!$allowed) {
+            return back()->withInput()->withErrors(['classroom_id' => 'Anda tidak ditugaskan mengajar mapel tersebut di kelas itu.']);
+        }
+
+        Quiz::create($data + ['user_id' => auth()->id()]);
 
         return redirect()->back()->with('success', 'Paket Soal Evaluasi berhasil dibuat!');
     }
 
     public function destroy(Quiz $quiz)
     {
-        if ($quiz->user_id !== auth()->id()) { abort(403); }
+        $this->authorizeQuiz($quiz);
         $quiz->delete();
+
         return redirect()->back()->with('success', 'Paket Evaluasi berhasil dihapus!');
     }
 
     public function questions(Quiz $quiz)
     {
-        if ($quiz->user_id !== auth()->id()) { abort(403); }
+        $this->authorizeQuiz($quiz);
         $questions = Question::where('quiz_id', $quiz->id)->latest()->get();
+
         return view('tutor.quizzes.questions', compact('quiz', 'questions'));
     }
 
     public function storeQuestion(Request $request, Quiz $quiz)
     {
-        $request->validate([
+        $this->authorizeQuiz($quiz);
+
+        $data = $request->validate([
             'question_text'  => 'required|string',
             'type'           => 'required|in:multiple_choice,essay',
             'score_weight'   => 'required|integer|min:1',
@@ -81,31 +93,23 @@ class QuizController extends Controller
             'correct_answer' => 'required_if:type,multiple_choice|nullable|in:a,b,c,d',
         ]);
 
-        Question::create([
-            'quiz_id'        => $quiz->id,
-            'question_text'  => $request->question_text,
-            'type'           => $request->type,
-            'score_weight'   => $request->score_weight,
-            'option_a'       => $request->option_a,
-            'option_b'       => $request->option_b,
-            'option_c'       => $request->option_c,
-            'option_d'       => $request->option_d,
-            'correct_answer' => $request->correct_answer,
-        ]);
+        Question::create($data + ['quiz_id' => $quiz->id]);
 
         return redirect()->back()->with('success', 'Soal berhasil ditambahkan!');
     }
 
     public function destroyQuestion(Question $question)
     {
+        $this->authorizeQuiz(Quiz::findOrFail($question->quiz_id));
         $question->delete();
+
         return redirect()->back()->with('success', 'Soal berhasil dihapus!');
     }
 
     // Rekap Nilai Siswa
     public function results(Quiz $quiz)
     {
-        if ($quiz->user_id !== auth()->id()) { abort(403); }
+        $this->authorizeQuiz($quiz);
 
         $hasEssay = Question::where('quiz_id', $quiz->id)->where('type', 'essay')->exists();
 
@@ -120,33 +124,30 @@ class QuizController extends Controller
     // Halaman Pemeriksaan Essay per Siswa
     public function showReview(QuizAttempt $attempt)
     {
-        if ($attempt->quiz->user_id !== auth()->id()) { abort(403); }
-
+        $this->authorizeQuiz($attempt->quiz);
         $attempt->load(['student', 'quiz', 'answers.question']);
+
         return view('tutor.quizzes.review', compact('attempt'));
     }
 
     // Simpan Nilai Essay dari Tutor
     public function gradeEssay(Request $request, QuizAttempt $attempt)
     {
-        if ($attempt->quiz->user_id !== auth()->id()) { abort(403); }
+        $this->authorizeQuiz($attempt->quiz);
 
         $request->validate([
-            'grades' => 'required|array',
+            'grades'   => 'required|array',
             'grades.*' => 'required|integer|min:0',
         ]);
 
         foreach ($request->grades as $answerId => $score) {
-            $answer = QuizAnswer::find($answerId);
+            // Hanya jawaban milik pengerjaan ini
+            $answer = QuizAnswer::where('quiz_attempt_id', $attempt->id)->find($answerId);
             if ($answer) {
-                // Jangan melebihkan bobot maksimal
-                $maxScore = $answer->question->score_weight;
-                $finalScore = min($score, $maxScore);
-                $answer->update(['score_given' => $finalScore]);
+                $answer->update(['score_given' => min($score, $answer->question->score_weight)]);
             }
         }
 
-        // Hitung ulang total nilai seluruh soal (PG + Essay)
         $totalScore = QuizAnswer::where('quiz_attempt_id', $attempt->id)->sum('score_given');
         $attempt->update(['total_score' => $totalScore]);
 
@@ -156,10 +157,8 @@ class QuizController extends Controller
     // Reset Ujian Siswa (Agar Bisa Mengerjakan Ulang)
     public function resetAttempt(QuizAttempt $attempt)
     {
-        if ($attempt->quiz->user_id !== auth()->id()) { abort(403); }
-
-        $quizId = $attempt->quiz_id;
-        $attempt->delete(); // Hapus pengerjaan & jawaban terkait
+        $this->authorizeQuiz($attempt->quiz);
+        $attempt->delete();
 
         return redirect()->back()->with('success', 'Pengerjaan kuis siswa berhasil direset! Siswa dapat mengerjakan kembali.');
     }

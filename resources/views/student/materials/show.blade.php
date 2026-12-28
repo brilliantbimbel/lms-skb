@@ -17,9 +17,9 @@
 
     <div class="max-w-4xl mx-auto p-4 sm:p-6 space-y-6">
 
-        <a href="{{ route('student.materials.index') }}" class="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline">
-            ← Kembali ke Daftar Materi
-        </a>
+        <a href="{{ route('student.subjects.show', [$material->subject_id, 'tab' => 'materi']) }}" class="inline-flex items-center gap-1 text-xs font-bold text-blue-600 hover:underline">
+    ← Kembali ke {{ $material->subject->name }}
+</a>
 
         <div class="bg-white rounded-3xl border border-slate-200 p-5 sm:p-6 shadow-sm space-y-6">
 

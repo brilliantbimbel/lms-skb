@@ -20,7 +20,7 @@ Route::get('/dashboard', function () {
         return redirect()->route('admin.dashboard');
     }
     if (auth()->user()->isGuru()) {
-        return redirect()->route('tutor.materials.index');
+        return redirect()->route('tutor.mapel');
     }
     return redirect()->route('student.dashboard'); // Nanti untuk Warga Belajar
 })->middleware(['auth', 'verified'])->name('dashboard');
@@ -40,8 +40,14 @@ Route::middleware(['auth', 'is_admin'])->prefix('admin')->name('admin.')->group(
     Route::get('/programs', [ProgramController::class, 'index'])->name('programs.index');
     Route::post('/classrooms', [ProgramController::class, 'storeClassroom'])->name('classrooms.store');
     Route::delete('/classrooms/{classroom}', [ProgramController::class, 'destroyClassroom'])->name('classrooms.destroy');
+    Route::patch('/classrooms/{classroom}/tutor', [ProgramController::class, 'updateTutor'])->name('classrooms.update-tutor');
 
-    // Route Mata Pelajaran
+        // Route Penugasan Mengajar
+    Route::get('/teaching', [\App\Http\Controllers\Admin\TeachingAssignmentController::class, 'index'])->name('teaching.index');
+    Route::post('/teaching', [\App\Http\Controllers\Admin\TeachingAssignmentController::class, 'store'])->name('teaching.store');
+    Route::delete('/teaching/{assignment}', [\App\Http\Controllers\Admin\TeachingAssignmentController::class, 'destroy'])->name('teaching.destroy');
+
+     // Route Mata Pelajaran
     Route::get('/subjects', [SubjectController::class, 'index'])->name('subjects.index');
     Route::post('/subjects', [SubjectController::class, 'store'])->name('subjects.store');
     Route::put('/subjects/{subject}', [SubjectController::class, 'update'])->name('subjects.update');
@@ -55,6 +61,10 @@ Route::middleware('auth')->group(function () {
 });
 
 Route::middleware(['auth', 'is_guru'])->prefix('tutor')->name('tutor.')->group(function () {
+    Route::get('/wali', [\App\Http\Controllers\Tutor\WaliKelasController::class, 'index'])->name('wali.index');
+        Route::view('/mapel', 'tutor.mapel')->name('mapel');
+        Route::get('/wali/siswa/{student}', [\App\Http\Controllers\Tutor\WaliKelasController::class, 'show'])->name('wali.show');
+            Route::get('/wali/rekap/{classroom}', [\App\Http\Controllers\Tutor\WaliKelasController::class, 'rekap'])->name('wali.rekap');
     // Materi
     Route::get('/materials', [LearningController::class, 'indexMaterials'])->name('materials.index');
     Route::post('/materials', [LearningController::class, 'storeMaterial'])->name('materials.store');
@@ -90,7 +100,8 @@ Route::middleware(['auth', 'is_guru'])->prefix('tutor')->name('tutor.')->group(f
 
 // Route Khusus Warga Belajar (Siswa)
 Route::middleware(['auth', 'is_siswa'])->prefix('student')->name('student.')->group(function () {
-    Route::get('/dashboard', [StudentDashboard::class, 'index'])->name('dashboard');
+        Route::get('/dashboard', [\App\Http\Controllers\Student\SubjectPageController::class, 'index'])->name('dashboard');
+    Route::get('/subjects/{subject}', [\App\Http\Controllers\Student\SubjectPageController::class, 'show'])->name('subjects.show');
 
     // Route Daftar Per Modul (Tampilan Kartu)
     Route::get('/materials', [StudentDashboard::class, 'indexMaterials'])->name('materials.index');

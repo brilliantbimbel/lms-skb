@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class Material extends Model
 {
-    use HasFactory;
+    use HasFactory, \App\Models\Concerns\TaughtByTutor;
 
     protected $fillable = ['subject_id', 'classroom_id', 'user_id', 'title', 'content', 'file_path', 'video_url'];
 

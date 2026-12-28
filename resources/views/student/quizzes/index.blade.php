@@ -53,6 +53,7 @@
                             {{ $qz->subject->name }}
                         </span>
                         <h4 class="font-extrabold text-slate-800 text-sm pt-0.5">{{ $qz->title }}</h4>
+<p class="text-[10px] text-slate-400">Tutor: {{ $qz->tutor->name ?? '-' }}</p>
                         <p class="text-[11px] text-slate-400 font-medium">Durasi: {{ $qz->duration_minutes }} Menit</p>
                     </div>
 
