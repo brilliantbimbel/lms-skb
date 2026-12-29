@@ -8,7 +8,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 p-5">
 <main class="max-w-5xl mx-auto space-y-4">
-    <a href="{{ route('tutor.materials.index') }}" class="text-xs font-bold text-indigo-600">&larr; Kembali</a>
+    <a href="{{ route('tutor.mapel') }}" class="text-xs font-bold text-indigo-600">&larr; Mapel Saya</a>
     <h1 class="text-lg font-extrabold">Wali {{ $classroom->name }}</h1>
 <a href="{{ route('tutor.wali.rekap', $classroom->id) }}" class="inline-block px-3 py-2 bg-emerald-600 text-white rounded-xl text-xs font-bold">Rekap Nilai</a>
 
