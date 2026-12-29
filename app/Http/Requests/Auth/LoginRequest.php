@@ -32,12 +32,14 @@ public function authenticate(): void
 {
     $this->ensureIsNotRateLimited();
 
-    if (! Auth::attempt($this->only('username', 'password'), $this->boolean('remember'))) {
+        if (! Auth::attempt($this->only('username', 'password'), $this->boolean('remember'))) {
         RateLimiter::hit($this->throttleKey());
 
-        throw ValidationException::withMessages([
-            'username' => trans('auth.failed'),
-        ]);
+        $ada = \App\Models\User::where('username', $this->input('username'))->exists();
+
+        throw ValidationException::withMessages($ada
+            ? ['password' => 'Kata sandi salah.']
+            : ['username' => 'Username tidak ditemukan.']);
     }
 
     RateLimiter::clear($this->throttleKey());
@@ -59,10 +61,7 @@ public function authenticate(): void
         $seconds = RateLimiter::availableIn($this->throttleKey());
 
         throw ValidationException::withMessages([
-            'email' => trans('auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => ceil($seconds / 60),
-            ]),
+        'username' => "Terlalu banyak percobaan. Coba lagi dalam $seconds detik.",
         ]);
     }
 
@@ -71,6 +70,6 @@ public function authenticate(): void
      */
     public function throttleKey(): string
     {
-        return Str::transliterate(Str::lower($this->string('email')).'|'.$this->ip());
+               return Str::transliterate(Str::lower($this->string('username')).'|'.$this->ip());
     }
 }
