@@ -119,7 +119,7 @@
                     type="submit"
                     class="w-full mt-3 py-3.5 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-xl text-sm shadow-md hover:shadow-lg transition duration-200"
                 >
-                    Masuk ke Sistem
+                    Masuk
                 </button>
             </form>
 
